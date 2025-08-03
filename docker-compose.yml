@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  gmsaas-adb-scrcpy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gmsaas-adb-scrcpy
+    privileged: true
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+    ports:
+      - "8080:8080"  # FastAPI web interface
+      - "8888:8888"  # Scrcpy streaming port
+      - "5555:5555"  # ADB port (if needed)
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw  # For GUI support
+      - ./data:/app/data:rw  # For persistent data
+      - ./logs:/app/logs:rw  # For logs
+    environment:
+      - DISPLAY=${DISPLAY}
+      - ANDROID_HOME=/opt/android-sdk
+      - ANDROID_SDK_ROOT=/opt/android-sdk
+      - ANDROID_AVD_HOME=/opt/android-avd
+    networks:
+      - gmsaas-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Optional: Add a monitoring service
+  monitoring:
+    image: grafana/grafana:latest
+    container_name: gmsaas-monitoring
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-storage:/var/lib/grafana
+    networks:
+      - gmsaas-network
+    restart: unless-stopped
+    depends_on:
+      - gmsaas-adb-scrcpy
+
+networks:
+  gmsaas-network:
+    driver: bridge
+
+volumes:
+  grafana-storage: 
